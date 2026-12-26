@@ -1,8 +1,14 @@
-import { utils } from "@start9labs/start-sdk";
+import { FileHelper, utils } from "@start9labs/start-sdk";
 import { readFile, rename, writeFile } from "fs/promises";
 import { sdk } from "../sdk";
 
 const file = sdk.volumes.main.subpath("./binding.json");
+// Watch only the selection. Consuming the one-time password must not
+// restart the dependency or expose the record to the dependency graph.
+export const selectedBackend = FileHelper.string(file).read(
+  (raw) => JSON.parse(raw).backend as "cln" | "lnd",
+);
+
 export async function binding() {
   const raw = await readFile(file, "utf8").catch((e) => {
     if (e.code !== "ENOENT") throw e;

@@ -1,5 +1,5 @@
 import { sdk } from "./sdk";
-import { binding } from "./actions";
+import { selectedBackend } from "./actions";
 
 export const dependencies = sdk.Dependencies.of()
   .addDependency(
@@ -12,7 +12,8 @@ export const dependencies = sdk.Dependencies.of()
       versionRange: "=#blake:26.6.10:6",
       kind: "running",
       healthChecks: [],
-      enabled: async () => (await binding())?.backend === "cln",
+      enabled: async ({ effects }) =>
+        (await selectedBackend.const(effects)) === "cln",
     }),
   )
   .addDependency(
@@ -25,6 +26,7 @@ export const dependencies = sdk.Dependencies.of()
       versionRange: "=0.21.8-beta.24.9.1:0",
       kind: "running",
       healthChecks: ["lnd"],
-      enabled: async () => (await binding())?.backend === "lnd",
+      enabled: async ({ effects }) =>
+        (await selectedBackend.const(effects)) === "lnd",
     }),
   );
