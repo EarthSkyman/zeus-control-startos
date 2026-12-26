@@ -63,6 +63,9 @@ jobs:
           echo "$SHA  $RUNNER_TEMP/start-cli" | sha256sum -c
           chmod +x "$RUNNER_TEMP/start-cli"
           export PATH="$RUNNER_TEMP:$PATH"
+          start-cli init-key
+          mkdir -m700 .startos
+          install -m600 "$HOME/.startos/id.key.pem" .startos/build.key.pem
           npm ci
           start-cli s9pk list-ingredients
           make "$CPU"

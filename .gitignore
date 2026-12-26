@@ -6,3 +6,7 @@ node_modules/
 docker-images
 javascript
 ncc-cache
+.startos/
+*.pem
+!release.pem
+__pycache__/
