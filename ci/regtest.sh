@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+image=zeus-lab
+cd "$1"
+docker build -t "$image" -f - . <<'DOCKER'
+FROM zeus-under-test
+COPY .github/checks/regtest.sh /opt/
+RUN useradd -m tester
+DOCKER
+python3 -IBS - "$dir" <<'PY'
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path.cwd()))
+import provision as p
+
+archives = p.sources() if hasattr(p, "sources") else p.SOURCES
+for name, (path, digest) in archives.items():
+    filename = "cln.tar.xz" if name.startswith("clightning-") else "knots.tar.gz"
+    dest = Path(sys.argv[1]) / filename
+    subprocess.run(["curl", "--proto", "=https", "-fsSL", "--retry", "3", "--max-time", "180",
+                    "-o", dest, "https://github.com/" + path + name], check=True)
+    with dest.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+            sys.exit("Digest mismatch for " + name)
+    print("Verified", name)
+PY
+# Daemon diagnostics can contain disposable payment secrets. Publish fixed markers only.
+if ! tar cf - -C tests/vm lnd-regtest -C .. lab.py -C "$dir" cln.tar.xz knots.tar.gz |
+    docker run --rm --network none -i "$image" bash /opt/regtest.sh >"$dir/result" 2>&1; then
+    grep -Ex 'PASS receive, repeated request, paid and hidden invoice|LND dashboard OK|LND invoice OK|Atomic batch OK|Circular payment OK|Fee policy OK|Single splice OK|Cooperative close OK' "$dir/result" || true
+    echo "Regtest failed. Reproduce in a disposable local lab to inspect diagnostics." >&2
+    exit 1
+fi
+for proof in 'PASS receive, repeated request, paid and hidden invoice' 'LND dashboard OK' 'LND invoice OK' 'Atomic batch OK' 'Circular payment OK' 'Fee policy OK' 'Single splice OK' 'Cooperative close OK' 'LND recovery OK' 'LND-PASS'; do
+    grep -Fx "$proof" "$dir/result"
+done
