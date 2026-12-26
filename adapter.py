@@ -47,6 +47,8 @@ def external(local, host, port=8790):
         raise ValueError("Invalid host")
     def invoke(raw):
         req = json.loads(raw)
+        if isinstance(req, dict) and req == {"action":"system", "operation":"status"}:
+            return local.invoke(raw)
         if not isinstance(req, dict) or req.get("action") in ("system", "api_keys") or "_v1" in req:
             raise ValueError("Host managed")
         return local.invoke(raw)

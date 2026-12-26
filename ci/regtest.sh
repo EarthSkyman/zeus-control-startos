@@ -3,7 +3,9 @@ set -euo pipefail
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 image=zeus-lab
+helper=$(realpath ci/wait-policy.py)
 cd "$1"
+python3 "$helper"
 docker build -t "$image" -f - . <<'DOCKER'
 FROM zeus-under-test
 COPY .github/checks/regtest.sh /opt/
