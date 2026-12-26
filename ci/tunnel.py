@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(dir="/run") as work:
     uid = user.pw_uid
     for item in [root, *root.iterdir()]:
         os.chown(item, uid, -1)
-    with subprocess.Popen(["/usr/sbin/sshd","-D","-e","-f","/dev/null","-oListenAddress=127.0.0.1",
+    with subprocess.Popen(["/usr/sbin/sshd","-D","-f","/dev/null","-oListenAddress=127.0.0.1",
                            "-oPasswordAuthentication=no","-oUsePAM=yes","-oAuthorizedKeysFile="+str(root/"authorized"),
                            "-oHostKey=/etc/ssh/ssh_host_ed25519_key"]) as daemon:
         try:
@@ -51,7 +51,10 @@ with tempfile.TemporaryDirectory(dir="/run") as work:
                                 try:
                                     client.connect(local)
                                     break
-                                except (ConnectionRefusedError,FileNotFoundError):
+                                except (ConnectionError,FileNotFoundError):
+                                    client.close()
+                                    client = socket.socket(family)
+                                    client.settimeout(5)
                                     time.sleep(.1)
                             client.sendall(b"hello")
                             with listener.accept()[0] as remote:
@@ -61,6 +64,7 @@ with tempfile.TemporaryDirectory(dir="/run") as work:
                                 assert client.recv(8) == b"response"
                             print(backend, "SSH transport passed")
                         finally:
+                            client.close()
                             ssh.terminate()
         finally:
             daemon.terminate()

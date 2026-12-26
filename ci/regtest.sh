@@ -9,9 +9,13 @@ python3 "$helper"
 docker build -t "$image" -f - . <<'DOCKER'
 FROM zeus-under-test
 COPY .github/checks/regtest.sh /opt/
-RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server && mkdir -p /run/sshd && install -d -m700 -o zeusapp -g zeusapp /data/operator && useradd -m tester
+RUN useradd -m tester
 DOCKER
-docker run --rm --network none -i "$image" python3 -IBS - < ../ci/tunnel.py
+docker build -t zeus-ssh-lab -f - . <<'DOCKER'
+FROM zeus-under-test
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server && mkdir -p /run/sshd && install -d -m700 -o zeusapp -g zeusapp /data/operator
+DOCKER
+docker run --rm --network none -i zeus-ssh-lab python3 -IBS - < ../ci/tunnel.py
 python3 -IBS - "$dir" <<'PY'
 import hashlib
 from pathlib import Path
