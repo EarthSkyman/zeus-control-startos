@@ -1,9 +1,9 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '1.2.0:1',
+  version: '1.2.0:2',
   releaseNotes: {
-    en_US: 'First development build for disposable XBT nodes.',
+    en_US: 'Direct local service integration for disposable XBT nodes.',
   },
   migrations: {
     up: async ({ effects }) => {},

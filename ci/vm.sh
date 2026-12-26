@@ -6,5 +6,20 @@ curl -fLsS --retry 3 https://startos-images.nyc3.cdn.digitaloceanspaces.com/v0.4
 echo 'fe98340d9fce7295ea9c8db3b93843c330f4108a2e4b79df5533bf8a19601ecb  start.iso' | sha256sum -c
 mkdir iso
 sudo mount -o ro,loop start.iso iso
-du -ah iso|sort -rh |head -35 || :
-find iso -iname grub.cfg -exec head -60 {} \;
+sudo apt-get update -qq
+sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 squashfs-tools
+sudo unsquashfs -ll iso/live/filesystem.squashfs | grep -E '(/startd$|/startos$|\.squashfs$|/start-cli$|/startbox$|/startos-.*img$)' |head -20 || true
+truncate -s 14G vm.img
+mkfs.ext4 -q vm.img
+mkdir guest
+sudo mount -o loop vm.img guest
+sudo unsquashfs -no-progress -f -d guest iso/live/filesystem.squashfs
+sudo cp "$GITHUB_WORKSPACE/ci/vm-init" guest/vm-init
+sudo chmod +x guest/vm-init
+sudo mkdir guest/lab
+sudo tar -xf root.tar -C guest/lab
+sudo cp lab.tar guest/lab.tar
+sudo umount guest
+sudo timeout 650 qemu-system-x86_64 -accel kvm -cpu host -smp 3 -m 5G -nic none -display none -serial file:serial -no-reboot   -kernel iso/live/vmlinuz -initrd iso/live/initrd.img -append 'root=/dev/vda rw init=/vm-init console=ttyS0 panic=1 quiet'   -drive file=vm.img,format=raw,if=virtio || true
+grep -a '^ZEUS ' serial || true
+grep -aq '^ZEUS PASS' serial || { tail -20 serial |grep -aE 'Kernel panic|VFS:|ALERT|not found|mount:|error|failed' || true; exit 1; }

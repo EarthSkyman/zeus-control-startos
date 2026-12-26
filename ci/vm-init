@@ -1,0 +1,26 @@
+#!/bin/bash
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+trap 'sync; echo o > /proc/sysrq-trigger' EXIT
+mount -t proc proc /proc || true
+mount -t sysfs sys /sys || true
+mount -t devtmpfs dev /dev || true
+set -eu
+echo "ZEUS boot $(uname -r) $(head -1 /etc/os-release)"
+ip link set lo up
+test "$(ls /sys/class/net)" = lo
+for d in dev sys proc; do mount --rbind /$d /lab/$d; done
+mkdir -p /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts || true
+mount -t tmpfs tmpfs /dev/shm
+mkdir -p /lab/run
+sed -i 's@test -f /.dockerenv@test -f /offline-vm@' /lab/opt/regtest.sh
+touch /lab/offline-vm
+echo 'ZEUS running offline guest lab'
+rc=0
+chroot /lab /bin/bash /opt/regtest.sh < /lab.tar >/results 2>&1 || rc=$?
+for proof in 'CLN direct socket OK' 'PASS receive, repeated request, paid and hidden invoice' 'LND dashboard OK' 'LND invoice OK' 'Atomic batch OK' 'Circular payment OK' 'Fee policy OK' 'Single splice OK' 'Cooperative close OK' 'LND recovery OK' 'LND-PASS'; do
+    grep -Fxq "$proof" /results || { grep -oE '[a-zA-Z]+(Error|Exception):' /results|tail -4|sed 's/^/ZEUS /'; exit 1; }
+    echo "ZEUS $proof"
+done
+test "$rc" = 0
+echo 'ZEUS PASS'

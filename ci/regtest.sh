@@ -11,11 +11,6 @@ FROM zeus-under-test
 COPY .github/checks/regtest.sh /opt/
 RUN useradd -m tester
 DOCKER
-docker build -t zeus-ssh-lab -f - . <<'DOCKER'
-FROM zeus-under-test
-RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server && mkdir -p /run/sshd && install -d -m700 -o zeusapp -g zeusapp /data/operator
-DOCKER
-docker run --rm --network none -i zeus-ssh-lab python3 -IBS - < ../ci/tunnel.py
 python3 -IBS - "$dir" <<'PY'
 import hashlib
 from pathlib import Path
@@ -36,6 +31,11 @@ for name, (path, digest) in archives.items():
             sys.exit("Digest mismatch for " + name)
     print("Verified", name)
 PY
+if [[ -n ${VM_DIR:-} ]]; then
+    tar cf "$VM_DIR/lab.tar" -C tests/vm lnd-regtest -C .. lab.py -C "$dir" cln.tar.xz knots.tar.gz
+    docker export "$(docker create "$image")" > "$VM_DIR/root.tar"
+    exit
+fi
 # Daemon diagnostics can contain disposable payment secrets. Publish fixed markers only.
 if ! tar cf - -C tests/vm lnd-regtest -C .. lab.py -C "$dir" cln.tar.xz knots.tar.gz |
     docker run --rm --network none -i "$image" bash /opt/regtest.sh >"$dir/result" 2>&1; then
@@ -43,6 +43,6 @@ if ! tar cf - -C tests/vm lnd-regtest -C .. lab.py -C "$dir" cln.tar.xz knots.ta
     echo "Regtest failed. Reproduce in a disposable local lab to inspect diagnostics." >&2
     exit 1
 fi
-for proof in 'PASS receive, repeated request, paid and hidden invoice' 'LND dashboard OK' 'LND invoice OK' 'Atomic batch OK' 'Circular payment OK' 'Fee policy OK' 'Single splice OK' 'Cooperative close OK' 'LND recovery OK' 'LND-PASS'; do
+for proof in 'CLN direct socket OK' 'PASS receive, repeated request, paid and hidden invoice' 'LND dashboard OK' 'LND invoice OK' 'Atomic batch OK' 'Circular payment OK' 'Fee policy OK' 'Single splice OK' 'Cooperative close OK' 'LND recovery OK' 'LND-PASS'; do
     grep -Fx "$proof" "$dir/result"
 done

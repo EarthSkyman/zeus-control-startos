@@ -49,9 +49,4 @@ with tempfile.TemporaryDirectory() as work:
         finally:
             server.shutdown()
             thread.join()
-    for backend in ("cln", "lnd"):
-        command = adapter.tunnel(root, dict(target="test@node", backend=backend, rpc="/run/test.rpc"))
-        assert "-oStrictHostKeyChecking=yes" in command
-        assert command[-2] == ("/tmp/lightning-rpc:/run/test.rpc" if backend == "cln"
-                               else "127.0.0.1:8080:127.0.0.1:8080")
-print("Signed runtime, remote dashboard authentication, API isolation and forwarding checks passed")
+print("Dashboard authentication and API isolation passed")

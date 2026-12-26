@@ -14,4 +14,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: EarthSkyman/zeus-control
+          ref: 03a1b191829f6862e8506f6647f2b205bf66e4d6
+          path: upstream
+          persist-credentials: false
+      - run: docker build -t zeus-under-test . && VM_DIR="$RUNNER_TEMP" bash ci/regtest.sh upstream
       - run: bash ci/vm.sh

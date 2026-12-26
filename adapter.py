@@ -10,6 +10,8 @@ import signal
 import subprocess
 import sys
 import time
+import ipaddress
+from contextlib import contextmanager
 
 sys.path.insert(0, "/usr/lib/zeus-control")
 import access
@@ -65,24 +67,29 @@ def external(local, host, port=8790):
     return server
 
 
-def tunnel(root, spec):
-    target = spec["target"]
-    if not re.fullmatch(r"[a-z_][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*", target):
-        raise ValueError("Invalid SSH target")
-    if spec["backend"] == "cln":
-        remote = spec["rpc"]
-        if not re.fullmatch(r"/[a-zA-Z0-9/_.-]+", remote):
-            raise ValueError("Invalid socket")
-        forward = "/tmp/lightning-rpc:" + remote
-    elif spec["backend"] == "lnd":
-        forward = "127.0.0.1:8080:127.0.0.1:8080"
-    else:
-        raise ValueError("Invalid backend")
-    return ["ssh", "-F", "/dev/null", "-NT", "-oBatchMode=yes", "-oIdentitiesOnly=yes",
-            "-oStrictHostKeyChecking=yes", "-oUserKnownHostsFile=" + str(root / "known_hosts"),
-            "-oExitOnForwardFailure=yes", "-oStreamLocalBindUnlink=yes", "-oServerAliveInterval=15",
-            "-oServerAliveCountMax=2", "-oConnectTimeout=10", "-i", str(root / "id_ed25519"),
-            "-L", forward, target]
+@contextmanager
+def transport(backend, ip):
+    if backend == "cln":
+        yield
+        return
+    if backend != "lnd":
+        raise ValueError("Unknown backend")
+    address = ipaddress.ip_address(ip)
+    # Forward opaque TLS bytes. The node certificate covers 127.0.0.1.
+    target = f"TCP4:{address}:8080" if address.version == 4 else f"TCP6:[{address}]:8080"
+    with subprocess.Popen(["socat", "TCP4-LISTEN:8080,bind=127.0.0.1,reuseaddr,fork", target],
+                          stderr=subprocess.DEVNULL) as relay:
+        try:
+            for _ in range(50):
+                time.sleep(.05)
+                if relay.poll() is not None:
+                    raise RuntimeError("Local REST port occupied")
+                if listening():
+                    yield
+                    return
+            raise RuntimeError("REST relay unavailable")
+        finally:
+            relay.terminate()
 
 
 def enroll(spec, home):
@@ -96,9 +103,9 @@ def enroll(spec, home):
             raise ValueError("Wrong binding")
     else:
         if spec["backend"] == "lnd":
-            cfg = lnd.enroll(Path.home() / "connection/lnd", pin, True)
+            cfg = lnd.enroll(Path("/run/zeus"), pin, True)
         else:
-            cfg = bridge.enroll(Path("/tmp/lightning-rpc"), pin, spec["address"])
+            cfg = bridge.enroll(Path("/mnt/rpc/lightning-rpc"), pin, create=True)
             if not cfg["address"]:
                 raise ValueError("Existing address required")
             cfg.update(manage_options=False, service=None)
@@ -109,36 +116,19 @@ def enroll(spec, home):
     return cfg
 
 
-def main():
-    os.umask(0o077)
-    root = Path.home() / "connection"
+def main(spec):
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     home = control.HOME
-    home.mkdir(parents=True, mode=0o700, exist_ok=True)
     if (home / "password").stat().st_size != 80:
         raise ValueError("Initial password required")
     with (home / "instance.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        spec = json.loads((root / "node.json").read_text())
-        with subprocess.Popen(tunnel(root, spec), stderr=subprocess.DEVNULL) as ssh:
-            try:
-                for _ in range(40):
-                    if ssh.poll() is not None:
-                        raise RuntimeError("Tunnel unavailable")
-                    ready = (Path("/tmp/lightning-rpc").is_socket() if spec["backend"] == "cln"
-                             else listening())
-                    if ready:
-                        break
-                    time.sleep(.5)
-                else:
-                    raise RuntimeError("Tunnel timeout")
-                cfg = enroll(spec, home)
-                with web.setup(home, cfg, 0) as local, external(local, spec["host"]) as public:
-                    while ssh.poll() is None:
-                        public.handle_request()
-                        local.service_actions()
-                    raise RuntimeError("Tunnel ended")
-            finally:
-                ssh.terminate()
+        with transport(spec["backend"], os.getenv("LND_IP")):
+            cfg = enroll(spec, home)
+            with web.setup(home, cfg, 0) as local, external(local, spec["host"]) as public:
+                while True:
+                    public.handle_request()
+                    local.service_actions()
 
 
 def listening():
@@ -148,11 +138,3 @@ def listening():
             return True
     except OSError:
         return False
-
-
-if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    try:
-        main()
-    except Exception:
-        sys.exit("Check private provisioning, SSH, XBT node identity, credentials and sync.")
