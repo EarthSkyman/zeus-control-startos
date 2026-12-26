@@ -48,6 +48,10 @@ def boot():
     if password:
         (home/'remembered-devices.json').unlink(missing_ok=True)
         replace(home/'password',adapter.access.record(password,password))
+        if spec.get("manage") is True:
+            replace(home/"enabled", b"")
+        else:
+            (home/"enabled").unlink(missing_ok=True)
     if spec['backend'] == 'lnd':
         target = runtime/adapter.lnd.MAC
         target.parent.mkdir(parents=True,exist_ok=True)

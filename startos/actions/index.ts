@@ -21,13 +21,17 @@ const connect = sdk.Action.withInput(
     name: "Connect XBT node",
     description: "Select one local service and generate a dashboard password.",
     warning:
-      "Grants full wallet control. Resets the dashboard password. Use only disposable test nodes.",
+      "Grants full wallet credentials and may generate a receiving address. Resets the dashboard password. Use only disposable test nodes.",
     allowedStatuses: "any",
     group: null,
     visibility: "enabled",
   }),
   async () =>
     sdk.InputSpec.of({
+      manage: sdk.Value.toggle({
+        name: "Enable wallet operations including spending",
+        default: false,
+      }),
       backend: sdk.Value.select({
         name: "Service",
         default: "cln",
@@ -63,7 +67,7 @@ const connect = sdk.Action.withInput(
     });
     await writeFile(
       file + ".tmp",
-      JSON.stringify({ backend, node, host, password }),
+      JSON.stringify({ backend, node, host, password, manage: input.manage }),
       { mode: 0o600, flag: "wx" },
     );
     await rename(file + ".tmp", file);
