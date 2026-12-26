@@ -8,19 +8,30 @@ set -eu
 echo "ZEUS boot $(uname -r) $(head -1 /etc/os-release)"
 ip link set lo up
 test "$(ls /sys/class/net)" = lo
-for d in dev sys proc; do mount --rbind /$d /lab/$d; done
+hostname startos-ci
+printf '127.0.0.1 localhost startos-ci\n' > /lab/etc/hosts
+mount --make-rprivate /
+mount --bind /lab /lab
 mkdir -p /dev/pts /dev/shm
 mount -t devpts devpts /dev/pts || true
 mount -t tmpfs tmpfs /dev/shm
+for d in dev sys; do mount --rbind /$d /lab/$d; done
 mkdir -p /lab/run
+test -x /usr/bin/start-container
+grep -q 'NAME=StartOS' /etc/os-release
+echo 'ZEUS native StartOS subcontainer' 
 sed -i 's@test -f /.dockerenv@test -f /offline-vm@' /lab/opt/regtest.sh
 touch /lab/offline-vm
 echo 'ZEUS running offline guest lab'
 rc=0
-chroot /lab /bin/bash /opt/regtest.sh < /lab.tar >/results 2>&1 || rc=$?
+unshare --mount --pid --fork /usr/bin/start-container subcontainer launch-init --user root /lab -- /bin/bash /opt/regtest.sh < /lab.tar >/results 2>&1 || rc=$?
+echo "ZEUS return $rc"
+if [ "$rc" != 0 ]; then
+    grep -Eo 'line [0-9]+|LAB_STEP [0-9]+|[a-zA-Z]+(Error|Exception):|No such file or directory|Permission denied|not found|refused|timed out|invalid argument|not permitted|No space left|not running|RPC server|cannot allocate memory|unable to resolve' /results|tail -12|sed 's/^/ZEUS /'
+fi
 for proof in 'CLN direct socket OK' 'PASS receive, repeated request, paid and hidden invoice' 'LND dashboard OK' 'LND invoice OK' 'Atomic batch OK' 'Circular payment OK' 'Fee policy OK' 'Single splice OK' 'Cooperative close OK' 'LND recovery OK' 'LND-PASS'; do
     grep -Fxq "$proof" /results || { grep -oE '[a-zA-Z]+(Error|Exception):' /results|tail -4|sed 's/^/ZEUS /'; exit 1; }
     echo "ZEUS $proof"
 done
 test "$rc" = 0
-echo 'ZEUS PASS'
+echo 'ZEUS ALL-CHECKS-COMPLETE'

@@ -32,6 +32,7 @@ for name, (path, digest) in archives.items():
     print("Verified", name)
 PY
 if [[ -n ${VM_DIR:-} ]]; then
+    sed -i '1a trap '\''echo LAB_STEP $LINENO'\'' ERR' tests/vm/lnd-regtest
     tar cf "$VM_DIR/lab.tar" -C tests/vm lnd-regtest -C .. lab.py -C "$dir" cln.tar.xz knots.tar.gz
     docker export "$(docker create "$image")" > "$VM_DIR/root.tar"
     exit

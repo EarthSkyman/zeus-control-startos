@@ -20,6 +20,6 @@ sudo mkdir guest/lab
 sudo tar -xf root.tar -C guest/lab
 sudo cp lab.tar guest/lab.tar
 sudo umount guest
-sudo timeout 650 qemu-system-x86_64 -accel kvm -cpu host -smp 3 -m 5G -nic none -display none -serial file:serial -no-reboot   -kernel iso/live/vmlinuz -initrd iso/live/initrd.img -append 'root=/dev/vda rw init=/vm-init console=ttyS0 panic=1 quiet'   -drive file=vm.img,format=raw,if=virtio || true
-grep -a '^ZEUS ' serial || true
-grep -aq '^ZEUS PASS' serial || { tail -20 serial |grep -aE 'Kernel panic|VFS:|ALERT|not found|mount:|error|failed' || true; exit 1; }
+sudo timeout 650 qemu-system-x86_64 -accel kvm -cpu host -smp 3 -m 5G -nic none -display none -serial file:serial -no-reboot   -kernel iso/live/vmlinuz -initrd iso/live/initrd.img -append 'root=/dev/vda rw init=/vm-init console=ttyS0 panic=1 quiet'   -drive file=vm.img,format=raw,if=virtio 
+ grep -a '^ZEUS ' serial || true
+tr -d '\r' < serial | grep -ax 'ZEUS ALL-CHECKS-COMPLETE' || { tail -20 serial |grep -aE 'Kernel panic|VFS:|ALERT|not found|mount:|error|failed' || true; exit 1; }
