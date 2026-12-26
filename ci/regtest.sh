@@ -34,7 +34,7 @@ PY
 if [[ -n ${VM_DIR:-} ]]; then
     sed -i '1a trap '\''echo LAB_STEP $LINENO'\'' ERR' tests/vm/lnd-regtest
     tar cf "$VM_DIR/lab.tar" -C tests/vm lnd-regtest -C .. lab.py -C "$dir" cln.tar.xz knots.tar.gz
-    docker export "$(docker create "$image")" > "$VM_DIR/root.tar"
+    docker export "$(docker create "$image" /bin/bash)" > "$VM_DIR/root.tar"
     exit
 fi
 # Daemon diagnostics can contain disposable payment secrets. Publish fixed markers only.

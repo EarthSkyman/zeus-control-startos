@@ -5,6 +5,7 @@ mount -t proc proc /proc || true
 mount -t sysfs sys /sys || true
 mount -t devtmpfs dev /dev || true
 set -eu
+trap 'echo ZEUS init-error line $LINENO' ERR
 echo "ZEUS boot $(uname -r) $(head -1 /etc/os-release)"
 ip link set lo up
 test "$(ls /sys/class/net)" = lo
