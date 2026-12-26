@@ -13,6 +13,9 @@ RUN set -eu; arch=$(dpkg --print-architecture); \
     dpkg-deb -x /app.deb /opt/signed; cmp /key.pem /opt/signed/usr/lib/zeus-control/release.pem
 FROM ubuntu:24.04
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    python3 python3-cryptography openssh-client openssl ca-certificates libpq5 libsqlite3-0 libsodium23 libgmp10 libseccomp2 libevent-2.1-7t64 libevent-pthreads-2.1-7t64 libzmq5 \
-    && useradd --uid 1100 --home-dir /data/operator --no-create-home operator && rm -rf /var/lib/apt/lists/*
+    python3 python3-cryptography openssh-client openssl ca-certificates libpq5 libsqlite3-0 libsodium23 libgmp10 libseccomp2 libevent-2.1-7t64 libevent-pthreads-2.1-7t64 libzmq5 libunwind8 util-linux \
+    && useradd --uid 1100 --home-dir /data/operator --no-create-home zeusapp && rm -rf /var/lib/apt/lists/*
 COPY --from=verified /opt/signed/usr/lib/zeus-control /usr/lib/zeus-control
+COPY --chmod=755 start-zeus /usr/local/bin/start-zeus
+COPY --chmod=644 adapter.py /opt/adapter.py
+CMD ["/usr/local/bin/start-zeus"]

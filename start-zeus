@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+umask 077
+install -d -o zeusapp -g zeusapp -m700 /data/operator
+exec setpriv --reuid=zeusapp --regid=zeusapp --clear-groups --no-new-privs env HOME=/data/operator python3 -IBS /opt/adapter.py
