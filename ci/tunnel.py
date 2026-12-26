@@ -11,7 +11,7 @@ sys.path.insert(0, "/opt")
 import adapter
 
 os.umask(0o077)
-with tempfile.TemporaryDirectory() as work:
+with tempfile.TemporaryDirectory(dir="/run") as work:
     root = Path(work)
     key = root / "id_ed25519"
     subprocess.run(["ssh-keygen","-q","-t","ed25519","-N","","-f",key],check=True)
@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as work:
     uid = user.pw_uid
     for item in [root, *root.iterdir()]:
         os.chown(item, uid, -1)
-    with subprocess.Popen(["/usr/sbin/sshd","-D","-f","/dev/null","-oListenAddress=127.0.0.1",
+    with subprocess.Popen(["/usr/sbin/sshd","-D","-e","-f","/dev/null","-oListenAddress=127.0.0.1",
                            "-oPasswordAuthentication=no","-oUsePAM=yes","-oAuthorizedKeysFile="+str(root/"authorized"),
                            "-oHostKey=/etc/ssh/ssh_host_ed25519_key"]) as daemon:
         try:
