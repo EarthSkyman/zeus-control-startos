@@ -31,9 +31,12 @@ jobs:
         run: |
           cmp release.pem upstream/packaging/release.pem
           docker build -t zeus-under-test .
+      - name: Verify the remote dashboard boundary offline
+        run: docker run --rm --network none -i --user zeusapp zeus-under-test python3 -IBS - < ci/check.py
       - name: Isolated XBT CLN and Lightning Fork regtests
         run: bash ci/regtest.sh upstream
   package:
+    name: Package ${{ matrix.cpu }}
     strategy:
       fail-fast: false
       matrix:
@@ -61,6 +64,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/start-cli"
           export PATH="$RUNNER_TEMP:$PATH"
           npm ci
+          start-cli s9pk list-ingredients
           make "$CPU"
           file="zeus-control_${CPU}.s9pk"
           start-cli s9pk inspect "$file" manifest | jq -e '.id=="zeus-control" and .version=="1.2.0:1"'
