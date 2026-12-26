@@ -19,7 +19,7 @@ for d in dev sys; do mount --rbind /$d /lab/$d; done
 mkdir -p /lab/run
 test -x /usr/bin/start-container
 grep -q 'NAME=StartOS' /etc/os-release
-echo 'ZEUS native StartOS subcontainer' 
+echo 'ZEUS native StartOS subcontainer'
 sed -i 's@test -f /.dockerenv@test -f /offline-vm@' /lab/opt/regtest.sh
 touch /lab/offline-vm
 echo 'ZEUS running offline guest lab'
