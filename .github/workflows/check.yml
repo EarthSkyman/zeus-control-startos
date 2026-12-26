@@ -72,4 +72,5 @@ jobs:
           make "$CPU"
           file="zeus-control_${CPU}.s9pk"
           start-cli s9pk inspect "$file" manifest | jq -e '.id=="zeus-control" and .version=="1.2.0:1"'
+          start-cli s9pk inspect "$file" file-tree > "$RUNNER_TEMP/paths"; head -c 1500 "$RUNNER_TEMP/paths"
           sha256sum "$file"

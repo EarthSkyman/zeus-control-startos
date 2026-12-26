@@ -106,8 +106,6 @@ def enroll(spec, home):
     control.verify(cfg)
     if not (home / "token").exists():
         control.atomic("token", secrets.token_urlsafe(32))
-    if not (home / "password").exists():
-        raise ValueError("Password required")
     return cfg
 
 
@@ -116,6 +114,8 @@ def main():
     root = Path.home() / "connection"
     home = control.HOME
     home.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if (home / "password").stat().st_size != 80:
+        raise ValueError("Initial password required")
     with (home / "instance.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         spec = json.loads((root / "node.json").read_text())

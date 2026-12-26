@@ -18,4 +18,5 @@ RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no
 COPY --from=verified /opt/signed/usr/lib/zeus-control /usr/lib/zeus-control
 COPY --chmod=755 start-zeus /usr/local/bin/start-zeus
 COPY --chmod=644 adapter.py /opt/adapter.py
+COPY --chmod=644 provision.py /opt/provision.py
 CMD ["/usr/local/bin/start-zeus"]
