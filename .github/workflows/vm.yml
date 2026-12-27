@@ -1,7 +1,7 @@
 name: StartOS VM
 on:
   push:
-    branches: [develop]
+    branches: [develop, main]
     paths: ['ci/vm*', '.github/workflows/vm.yml']
   workflow_dispatch:
 permissions:
@@ -17,32 +17,10 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: EarthSkyman/zeus-control
-          ref: 03a1b191829f6862e8506f6647f2b205bf66e4d6
+          ref: 093d8b7fe8359077d1b9e197d498b1c6ca31ff5a
           path: upstream
           persist-credentials: false
-      - name: Build and extract the x86-64 development package
-        env:
-          CPU: x86_64
-          SHA: 289c76f8d6c6917774d7835befc2d1d6d10b7ca455b0fbc26f6467d4bda086f6
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 5 "https://github.com/Start9Labs/start-os/releases/download/start-cli/v3.0.0/start-cli_${CPU}-linux" -o "$RUNNER_TEMP/start-cli"
-          echo "$SHA  $RUNNER_TEMP/start-cli" | sha256sum -c
-          chmod +x "$RUNNER_TEMP/start-cli"
-          export PATH="$RUNNER_TEMP:$PATH"
-          docker buildx create --use --driver docker-container --name startos
-          start-cli init-key
-          mkdir -m700 .startos
-          install -m600 "$HOME/.startos/id.key.pem" .startos/build.key.pem
-          npm ci
-          start-cli s9pk list-ingredients
-          make "$CPU"
-          file="zeus-control_${CPU}.s9pk"
-          start-cli s9pk inspect "$file" manifest | jq -e '.id=="zeus-control" and .version=="1.2.0:2"'
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq squashfs-tools
-          start-cli s9pk inspect "$file" cat "images/$CPU/zeus-control.squashfs" > "$RUNNER_TEMP/root.squashfs"
-          sudo unsquashfs -no-progress -d "$RUNNER_TEMP/rootfs" "$RUNNER_TEMP/root.squashfs"
-          sudo tar -C "$RUNNER_TEMP/rootfs" -cf - . | docker import - zeus-under-test
-          VM_DIR="$RUNNER_TEMP" bash ci/regtest.sh upstream
+      - name: Extract the publisher-endorsed x86-64 package
+        run: bash ci/verify-package.sh x86_64
+      - run: VM_DIR="$RUNNER_TEMP" bash ci/regtest.sh upstream
       - run: bash ci/vm.sh
