@@ -1,8 +1,20 @@
 # Zeus Control for StartOS
 
-**Unreleased development build · 1.3.0:1**
+**[Download the v1.3.0 pre-release](https://github.com/EarthSkyman/zeus-control-startos/releases/tag/v1.3.0) · StartOS package 1.3.0:1**
 
-Connect one existing XBT service on the same StartOS 0.4.3 server through [Connect XBT node](instructions.md). No SSH, external node, seed import or manual credential copying. Use disposable nodes only. Marketplace installation and appliance lifecycle validation remain pending.
+Use a disposable, unfunded XBT node only. The package still carries its development warning. This is a manual sideload for StartOS 0.4.3. It has no marketplace listing.
+
+## Install
+
+1. On the same StartOS server, run a synchronized Bitcoin BLAKE2b (XBT) backend and one unlocked Lightning service from the table below. The tested Knots package was `#knots:29.5.1:14`. Keep your Lightning recovery material separate.
+2. Download `zeus-control_x86_64.s9pk` for Intel or AMD, or `zeus-control_aarch64.s9pk` for ARM64. [Verify the file and publisher](VERIFY.md) before installation. Only x86-64 has full appliance testing.
+3. In the StartOS web interface, open **Sideload**, select the file and review the service, signer and version before choosing **Install**. Stop if the identity or file differs from what you verified.
+4. Open **Zeus Control → Actions → Connect XBT node**. Select the local service, enter its Lightning public key and the Zeus HTTPS hostname including any nonstandard port. Leave **Enable wallet operations including spending** off. Save the generated password securely.
+5. Start Zeus Control, open its HTTPS interface and sign in. Check that the dashboard shows the expected node. Running the connection action again resets the password. A different node requires separate Zeus storage.
+
+The connection needs no SSH, seed import or manual credential copying. Use StartOS for service updates.
+
+## Supported test configurations
 
 | Service | Package target | Connection |
 | --- | --- | --- |
@@ -27,7 +39,7 @@ The build pins the upstream Debian payload by commit and SHA-256, checks its det
 
 ## Validation and recovery
 
-Native builds target x86-64 and ARM64. The x86-64 VM job boots the pinned StartOS kernel and filesystem with a dedicated test init and no network device. It runs synthetic CLN and Lightning Fork regtests against the extracted image. It does not install the community packages via StartOS, test the proxy or exercise mainnet enrollment. Review the final job status and markers before interpreting results.
+[Public checks and test scope](VERIFY.md) cover the signed packages, separate source builds and the limits of the appliance tests.
 
 Stop Zeus before backup. The volume policy excludes connection settings, login credentials, remembered devices and the management flag. Run Connect XBT node again after restore with the same node. A changed LND certificate requires reviewed re-enrollment. Keep independent native Lightning recovery material.
 
