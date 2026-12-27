@@ -13,7 +13,7 @@ import adapter
 import access
 import control
 
-assert control.VERSION == "1.2.0"
+assert control.VERSION == "1.3.0"
 host = "zeus.example"
 with tempfile.TemporaryDirectory() as work:
     root = Path(work)

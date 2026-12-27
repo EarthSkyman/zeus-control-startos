@@ -1,4 +1,4 @@
-"""StartOS-specific process wrapper around the unmodified Zeus 1.2.0 modules."""
+"""StartOS-specific process wrapper around the unmodified Zeus 1.3.0 modules."""
 import fcntl
 import http.server
 import json

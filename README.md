@@ -1,6 +1,6 @@
 # Zeus Control for StartOS
 
-**Unreleased development build · 1.2.0:2** · [Build checks](../../actions/workflows/check.yml) · [StartOS guest checks](../../actions/workflows/vm.yml)
+**Unreleased development build · 1.3.0:1**
 
 Connect one existing XBT service on the same StartOS 0.4.3 server through [Connect XBT node](instructions.md). No SSH, external node, seed import or manual credential copying. Use disposable nodes only. Marketplace installation and appliance lifecycle validation remain pending.
 
